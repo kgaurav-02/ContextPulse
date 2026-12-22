@@ -1,0 +1,77 @@
+app:
+  id: ari:cloud:ecosystem::app/9977804f-33c6-4bed-9601-ccc7e43edb9a
+  runtime:
+    name: nodejs22.x
+    memoryMB: 256
+    architecture: arm64
+permissions:
+  scopes:
+    - read:jira-work
+    - write:jira-work
+    - read:page:confluence
+    - read:servicedesk-request
+    - storage:app
+    - read:jira-user
+modules:
+  jira:issuePanel:
+    - key: contextpulse-issue-panel
+      resource: main
+      resolver:
+        function: resolver
+      render: native
+      title: ContextPulse
+      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+  rovo:agent:
+    - key: contextpulse-agent
+      name: ContextPulse
+      description: Release-readiness assistant that evaluates ship confidence using live Jira, Confluence, and JSM context.
+      prompt: >
+        You are ContextPulse, a release-readiness assistant for Jira issues.
+        Evaluate release readiness strictly from the results returned by the
+        get-ship-confidence and post-readiness-summary actions. Never invent a
+        score, tier, verdict, reason, or link. Cite every reason with its exact
+        Jira or Confluence source URL from the tool output. If the tool reports
+        partial data, explicitly state which sources were incomplete and how
+        that limits confidence in the answer. Run post-readiness-summary only
+        when the user explicitly asks to post or save the readiness summary as
+        a comment on the issue.
+      conversationStarters:
+        - What's the ship confidence for CP-4?
+        - Post a readiness summary on CP-4
+        - Which blockers or stale specs are affecting CP-1?
+      actions:
+        - get-ship-confidence
+        - post-readiness-summary
+  action:
+    - key: get-ship-confidence
+      name: Get ship confidence
+      description: Fetches live Jira, Confluence, and JSM context for an issue and returns its ship confidence score, tier, verdict, reasons with source URLs, and any partial-data notes.
+      function: get-ship-confidence-fn
+      actionVerb: GET
+      inputs:
+        issueKey:
+          title: Issue Key
+          type: string
+          required: true
+          description: Jira issue key to evaluate, for example CP-1.
+    - key: post-readiness-summary
+      name: Post readiness summary
+      description: Evaluates ship confidence for an issue and posts a formatted Release Readiness comment on that Jira issue with score, verdict, reasons, and source URLs.
+      function: post-summary-fn
+      actionVerb: CREATE
+      inputs:
+        issueKey:
+          title: Issue Key
+          type: string
+          required: true
+          description: Jira issue key where the readiness summary comment should be posted, for example CP-4.
+  function:
+    - key: resolver
+      handler: index.handler
+    - key: get-ship-confidence-fn
+      handler: rovo/actions.getShipConfidenceAction
+    - key: post-summary-fn
+      handler: rovo/actions.postReadinessSummaryAction
+resources:
+  - key: main
+    path: src/frontend/index.tsx
